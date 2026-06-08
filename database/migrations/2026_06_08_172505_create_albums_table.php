@@ -13,9 +13,11 @@ return new class extends Migration
     {
         Schema::create('albums', function (Blueprint $table) {
             $table->id();
+            // Relación con el usuario: une el álbum con el ID del usuario que lo creó
             $table->foreignId('user_id')->constrained()->onDelete('cascade');
+            // Columnas obligatorias para el título y la descripción del álbum
             $table->string('title');
-            $table->text('description')->nullable();
+            $table->text('description')->nullable(); 
             $table->timestamps();
         });
     }

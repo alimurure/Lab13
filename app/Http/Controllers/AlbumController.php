@@ -2,64 +2,80 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Controllers\Controller;
+use App\Models\Album;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Routing\Controllers\HasMiddleware;
 
-class AlbumController extends Controller
+class AlbumController extends Controller implements HasMiddleware
 {
     /**
-     * Display a listing of the resource.
+     * Middleware para proteger las rutas de álbumes.
+     */
+    public static function middleware(): array
+    {
+        return [
+            'auth',
+        ];
+    }
+
+    /**
+     * GET /albums — Listar álbumes del usuario
      */
     public function index()
     {
-        //
+        // Eager loading: carga álbumes + conteo de fotos en una sola consulta
+        $albums = Auth::user()
+            ->albums()
+            ->withCount('photos')
+            ->latest()
+            ->get();
+
+        return view('albums.index', compact('albums'));
     }
 
     /**
-     * Show the form for creating a new resource.
+     * GET /albums/{album} — Ver un álbum específico y sus fotos
      */
-    public function create()
+    public function show(Album $album)
     {
-        //
+        // Verificar que el álbum pertenece al usuario autenticado
+        abort_if($album->user_id !== Auth::id(), 403);
+
+        // Cargar las fotos del álbum (eager loading)
+        $album->load('photos');
+
+        return view('albums.show', compact('album'));
     }
 
     /**
-     * Store a newly created resource in storage.
+     * POST /albums — Guardar un nuevo álbum
      */
     public function store(Request $request)
     {
-        //
+        $request->validate([
+            'title'       => 'required|string|max:150',
+            'description' => 'nullable|string',
+        ]);
+
+        Auth::user()->albums()->create([
+            'title'       => $request->title,
+            'description' => $request->description,
+        ]);
+
+        return redirect()->route('albums.index')
+            ->with('success', 'Álbum creado exitosamente.');
     }
 
     /**
-     * Display the specified resource.
+     * DELETE /albums/{album} — Eliminar un álbum
      */
-    public function show(string $id)
+    public function destroy(Album $album)
     {
-        //
-    }
+        abort_if($album->user_id !== Auth::id(), 403);
+        
+        $album->delete(); // El método 'cascade' en la migración borrará sus fotos en automático
 
-    /**
-     * Show the form for editing the specified resource.
-     */
-    public function edit(string $id)
-    {
-        //
-    }
-
-    /**
-     * Update the specified resource in storage.
-     */
-    public function update(Request $request, string $id)
-    {
-        //
-    }
-
-    /**
-     * Remove the specified resource from storage.
-     */
-    public function destroy(string $id)
-    {
-        //
+        return back()->with('success', 'Álbum eliminado de forma definitiva.');
     }
 }
